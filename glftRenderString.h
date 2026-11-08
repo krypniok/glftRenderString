@@ -1,3 +1,8 @@
+#ifndef GLFT_RENDER_STRING_H
+#define GLFT_RENDER_STRING_H
+
+#include <stdbool.h>
+
 typedef struct {
     unsigned int textureID;
     int size_x;
@@ -27,3 +32,5 @@ int glftRenderText(const char* text, float x, float y, float scale, unsigned cha
 
 int glftMeasureString(const char* text, float scale);
 void glftCleanup();
+
+#endif

@@ -109,55 +109,40 @@ glftFont* glftLoadFont(char* filename, int fontsize) {
 
 void glftRenderCharRotated(char c, float x, float y, float scale, float rotation) {
     glftCharacter ch = glftDefaultFont->characters[(unsigned char)c];
+    float w;
+    float h;
+    float half_h;
+    float bearing_x;
+    float xpos;
+    float ypos;
 
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_TRANSFORM_BIT);
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
     glEnable(GL_TEXTURE_2D);
 
     // Calculate character dimensions with scaling applied
-    float w = ch.size_x * scale;
-    float h = ch.size_y * scale;
+    w = ch.size_x * scale;
+    h = ch.size_y * scale;
 
     // Calculate half width and half height for centering
-    float half_w = w / 2.0f;
-    float half_h = h / 2.0f;
+    half_h = h / 2.0f;
 
     // Calculate bearing offset for horizontal centering
-    float bearing_x = ch.bearing_x * scale;
+    bearing_x = ch.bearing_x * scale;
 
     // Calculate x and y position
-    float xpos = x + bearing_x;
-    float ypos = y - (ch.size_y - ch.bearing_y + (ch.height/64)) * scale;
+    xpos = x + bearing_x;
+    ypos = y - (ch.size_y - ch.bearing_y + (ch.height/64)) * scale;
 
     ypos += ch.size_y - ch.bearing_y;
     ypos += half_h;
 
-    // Push the current modelview matrix onto the stack
-    glPushMatrix();
-
-    // Translate to the character's position
     glTranslatef(xpos, ypos, 0.0f);
-
-    // Apply rotation around the center
     glRotatef(rotation, 0.0f, 0.0f, 1.0f);
-
-    // Translate to the character's center (relative to its position)
     glTranslatef(-w, -h, 0.0f);
-
-
-    // Save the current modelview matrix
-    glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-
-    // Restore the modelview matrix
-    glPopMatrix();
-
-    // Translate back to the character's original position
-    glTranslatef(half_w, half_h, 0.0f);
-
-    // Enable blending for transparency
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-
-    // Bind texture and render the quad
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glBindTexture(GL_TEXTURE_2D, ch.textureID);
     glBegin(GL_QUADS);
         glTexCoord2f(0, 0); glVertex2f(0, 0);
@@ -167,40 +152,38 @@ void glftRenderCharRotated(char c, float x, float y, float scale, float rotation
     glEnd();
     glBindTexture(GL_TEXTURE_2D, 0);
     glDisable(GL_BLEND);
-
-    // Pop the modelview matrix from the stack
+    glDisable(GL_TEXTURE_2D);
     glPopMatrix();
+    glPopAttrib();
 }
 
 void glftRenderChar(char c, float x, float y, float scale) {
     glftCharacter ch = glftDefaultFont->characters[(unsigned char)c];
-
     float xpos = x + ch.bearing_x * scale;
-    float ypos = y - (ch.size_y - ch.bearing_y + (ch.height >> 6 )) * scale;
-    ypos += ch.size_y - ch.bearing_y;
-    ypos += 16;
-
+    float ypos = y - ch.bearing_y * scale;
     float w = ch.size_x * scale;
     float h = ch.size_y * scale;
 
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
+    glPushMatrix();
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, ch.textureID);
-
-    // Enable blending for transparency
     glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); // Blending-Funktion aktivieren
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
 
     glBegin(GL_QUADS);
-        glTexCoord2f(0, 0); glVertex2f(xpos, ypos);
-        glTexCoord2f(1, 0); glVertex2f(xpos + w, ypos);
-        glTexCoord2f(1, 1); glVertex2f(xpos + w, ypos + h);
-        glTexCoord2f(0, 1); glVertex2f(xpos, ypos + h);
+        glTexCoord2f(0.0f, 0.0f); glVertex2f(xpos, ypos);
+        glTexCoord2f(1.0f, 0.0f); glVertex2f(xpos + w, ypos);
+        glTexCoord2f(1.0f, 1.0f); glVertex2f(xpos + w, ypos + h);
+        glTexCoord2f(0.0f, 1.0f); glVertex2f(xpos, ypos + h);
     glEnd();
 
-    // Disable blending after rendering
-    glDisable(GL_BLEND);
-
     glBindTexture(GL_TEXTURE_2D, 0);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_BLEND);
+    glPopMatrix();
+    glPopAttrib();
 }
 
 void glftRenderCharDownUp(char c, float x, float y, float scale, float rotation) {
@@ -226,15 +209,23 @@ void glftRenderCharDownUp(char c, float x, float y, float scale, float rotation)
 }
 
 int glftRenderText(const char* text, float x, float y, float scale, unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
-    glPushAttrib(GL_CURRENT_BIT);
-    glColor4ub(r, g, b, a);
     int width = 0;
+    glPushAttrib(GL_ENABLE_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_TRANSFORM_BIT);
+    glPushMatrix();
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+    glColor4ub(r, g, b, a);
     for (const char* c = text; *c; c++) {
         glftRenderChar(*c, x, y, scale);
         x += (glftDefaultFont->characters[(unsigned char)*c].advance >> 6) * scale;
         width += (glftDefaultFont->characters[(unsigned char)*c].advance >> 6) * scale;
     }
-
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_BLEND);
+    glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+    glPopMatrix();
     glPopAttrib();
     return width;
 }
